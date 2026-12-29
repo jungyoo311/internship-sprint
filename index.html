@@ -68,8 +68,8 @@ button{cursor:pointer}
   <div class="headline-status" aria-label="목표">
     <div><small>Applications</small><strong>3,000</strong><p>200 applications/day</p></div>
     <div><small>Mock interview</small><strong>85/100</strong><p>Target score</p></div>
-    <div><small>Real interviews</small><strong>5</strong><p>February goal</p></div>
-    <div><small>Internship offer</small><strong>1</strong><p>Final goal</p></div>
+    <div><small>Real interviews</small><strong id="interviews">–</strong><p>현재 면접 단계 · 2월 목표 5건</p></div>
+    <div><small>Internship offer</small><strong id="offers">–</strong><p>현재 오퍼 단계 · 최종 목표 1건</p></div>
   </div>
   <p class="progress" id="progress" aria-live="polite">지원 실적 확인 중</p>
 </header>
@@ -339,8 +339,10 @@ async function loadProgress() {
     const response = await fetch('https://raw.githubusercontent.com/jungyoo311/internship-sprint/main/progress.json', {cache:'no-store'})
     if (!response.ok) throw new Error()
     const data = await response.json()
-    const counts = [data.applications, data.undated, data.pending, ...data.daily]
+    const counts = [data.applications, data.undated, data.pending, data.interviews, data.offers, ...data.daily]
     if (data.daily.length !== 21 || !counts.every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error()
+    document.getElementById('interviews').textContent = data.interviews
+    document.getElementById('offers').textContent = data.offers
     const percent = (data.applications / 3000 * 100).toFixed(1)
     status.textContent = `전체 지원 ${data.applications.toLocaleString()}건 (${percent}%) · 미제출 후보 ${data.pending}건 · 지원일 미기재 ${data.undated}건`
     document.querySelectorAll('.cal-day').forEach((day, index) => {

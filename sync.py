@@ -51,9 +51,14 @@ def aggregate(data):
         strings = [''.join(s.itertext()) for s in read_xml('xl/sharedStrings.xml')]
         apps = rows(read_xml, 'Applications', strings)
         header = next(apps)
-        if header.get('A') != '지원일' or header.get('C') != '회사명':
+        if header.get('A') != '지원일' or header.get('C') != '회사명' or header.get('D') != '현재 단계':
             raise ValueError('Unexpected application columns')
-        dates = Counter(application_date(r.get('A')) for r in apps if r.get('C') and r.get('D'))
+        dates = Counter()
+        stages = Counter()
+        for row in apps:
+            if row.get('C') and row.get('D'):
+                dates[application_date(row.get('A'))] += 1
+                stages[row['D']] += 1
         candidates = rows(read_xml, 'Summer 2027 지원 후보', strings)
         header = next(r for r in candidates if r.get('I') == '지원 상태')
         if header.get('D') != '회사':
@@ -61,6 +66,8 @@ def aggregate(data):
         pending = sum(1 for r in candidates if r.get('D') and '미제출' in r.get('I', ''))
         return {
             'applications': sum(dates.values()),
+            'interviews': sum(count for stage, count in stages.items() if stage.endswith('면접')),
+            'offers': stages['오퍼'],
             'undated': dates[None],
             'pending': pending,
             'daily': [dates[START + timedelta(days=i)] for i in range(21)]
