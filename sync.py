@@ -10,6 +10,7 @@ from zipfile import ZipFile
 from io import BytesIO
 
 START = date(2026, 12, 28)
+DAYS = 35
 
 
 def rows(book, name, strings):
@@ -55,11 +56,24 @@ def aggregate(data):
             raise ValueError('Unexpected application columns')
         dates = Counter()
         stages = Counter()
+        responding = set()
+        rejected = 0
         for row in apps:
             if row.get('C') and row.get('D'):
                 dates[application_date(row.get('A'))] += 1
                 stages[row['D']] += 1
+                # Company-confirmed outcomes are a lower bound on inbound contacts.
+                if (row.get('J') == '회신' or row['D'] == '오퍼'
+                        or any(row.get(col) in ('O', 'X') for col in 'EFGHI')):
+                    responding.add(row['C'].casefold())
+                if row.get('E') == 'X':
+                    rejected += 1
         sheet_names = {s.get('name') for s in read_xml('xl/workbook.xml').find('sheets')}
+        sent = set()
+        if 'LinkedIn 리크루터' in sheet_names:
+            for row in rows(read_xml, 'LinkedIn 리크루터', strings):
+                if row.get('B') and row.get('K') == '발송 완료':
+                    sent.add((row.get('A', '').casefold(), row['B'].casefold()))
         candidate_tab = 'candidates' if 'candidates' in sheet_names else 'Summer 2027 지원 후보'
         candidates = rows(read_xml, candidate_tab, strings)
         header = next(r for r in candidates if r.get('I') == '지원 상태')
@@ -68,11 +82,14 @@ def aggregate(data):
         pending = sum(1 for r in candidates if r.get('D') and '미제출' in r.get('I', ''))
         return {
             'applications': sum(dates.values()),
+            'contacts': len(sent) if sent else None,
+            'responding_companies': len(responding),
+            'rejections': rejected,
             'interviews': sum(count for stage, count in stages.items() if stage.endswith('면접')),
             'offers': stages['오퍼'],
             'undated': dates[None],
             'pending': pending,
-            'daily': [dates[START + timedelta(days=i)] for i in range(21)]
+            'daily': [dates[START + timedelta(days=i)] for i in range(DAYS)]
         }
 
 
