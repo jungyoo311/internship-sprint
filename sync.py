@@ -59,7 +59,9 @@ def aggregate(data):
             if row.get('C') and row.get('D'):
                 dates[application_date(row.get('A'))] += 1
                 stages[row['D']] += 1
-        candidates = rows(read_xml, 'Summer 2027 지원 후보', strings)
+        sheet_names = {s.get('name') for s in read_xml('xl/workbook.xml').find('sheets')}
+        candidate_tab = 'candidates' if 'candidates' in sheet_names else 'Summer 2027 지원 후보'
+        candidates = rows(read_xml, candidate_tab, strings)
         header = next(r for r in candidates if r.get('I') == '지원 상태')
         if header.get('D') != '회사':
             raise ValueError('Unexpected candidate columns')
